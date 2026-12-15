@@ -58,6 +58,21 @@ def write_outputs(
     return output_paths
 
 
+def write_quarantine(
+    output_directory: str,
+    rejected_records: list[RejectedRecord],
+) -> str:
+    os.makedirs(output_directory, exist_ok=True)
+    quarantine_path = os.path.join(output_directory, "quarantine.jsonl")
+
+    def write_content(output_file: TextIO) -> None:
+        for rejected in rejected_records:
+            output_file.write(rejected.model_dump_json(warnings="error") + "\n")
+
+    _write_atomically(quarantine_path, write_content)
+    return quarantine_path
+
+
 def write_summary(output_directory: str, summary: RunSummary) -> str:
     summary_path = os.path.join(output_directory, "run_summary.json")
 

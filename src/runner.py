@@ -1,30 +1,31 @@
-from .client import fetch_all_pages
+from .client import fetch_current
 from .configuration import AppSettings
 from .models import RunSummary
-from .storage import write_outputs, write_summary
+from .storage import write_quarantine, write_summary
 from .cmd_run import run_commands_for_files
 from .utilities import elapsed_timer
-from .validation import validate_records
+from .weather_csv import flatten_current_response, write_weather_csv
 
 
 async def run_pipeline(settings: AppSettings) -> RunSummary:
     with elapsed_timer() as timer:
-        records, retries = await fetch_all_pages(settings)
-        valid_records, rejected_records = validate_records(records)
-        output_paths = write_outputs(
-            valid_records,
-            rejected_records,
-            settings.output_directory,
-        )
+        response, retries = await fetch_current(settings)
+        observation, rejected_record = flatten_current_response(response)
+
+        valid_observations = [observation] if observation is not None else []
+        rejected_records = [rejected_record] if rejected_record is not None else []
+
+        csv_path = write_weather_csv(settings.output_directory, valid_observations)
+        write_quarantine(settings.output_directory, rejected_records)
         subprocess_results = await run_commands_for_files(
             settings.external_command,
-            output_paths,
+            [csv_path],
             settings.external_command_timeout_seconds,
         )
 
     summary = RunSummary(
-        records_fetched=len(records),
-        records_valid=len(valid_records),
+        records_fetched=1,
+        records_valid=len(valid_observations),
         records_invalid=len(rejected_records),
         retries=retries,
         elapsed_seconds=timer.elapsed_seconds,

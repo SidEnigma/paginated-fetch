@@ -1,30 +1,45 @@
 # Render API client
 
-Set `API_KEY` in the environment, edit `.config`, and run the app from this
-directory:
+Set `API_KEY` in the environment or `.env`, edit `.config`, and run the app from
+this directory:
 
 ```sh
 export API_KEY="your-api-key"
 python -m src
 ```
 
-`.config` is JSON with `api_url`, `endpoint`, `start_date`, `end_date`, and
-`output_directory`. Set provider-specific query values under `request_params`
-(for example, `{"query": "London"}` for the Weatherstack current endpoint).
-Dates must be valid ISO calendar dates, and the start date must not be after
-the end date.
+`.config` remains configured for the Weatherstack `current` endpoint:
 
-To inspect an endpoint's response status and JSON shape without printing
+```json
+{
+  "api_url": "https://api.apilayer.net/weatherstack/",
+  "endpoint": "current",
+  "request_params": {"query": "London"},
+  "output_directory": "output"
+}
+```
+
+Each run fetches one Weatherstack current snapshot and appends one row to
+`weather_observations.csv` in `output_directory`. The CSV contains `date`,
+`country`,
+`region`, `observation_time`, `temperature`, `weather_code`, `sunrise`,
+`sunset`, `co`, `pm2_5`, `wind_speed`, `pressure`, `precip`, `humidity`, and
+`cloudcover`.
+
+The `current` response is a single snapshot and does not contain historical or
+hourly arrays. Run the pipeline repeatedly with a scheduler if hourly observations
+are needed.
+
+To inspect the endpoint's status and top-level JSON shape without printing
 response values or credentials, run:
 
 ```sh
 python -m src.testapiresponse
 ```
 
-The client writes date-partitioned JSONL files, `quarantine.jsonl`, and
-`run_summary.json` into the output directory. External post-processing is
-optional. Add a command list containing `{file}` to `.config` to run it once
-per date-partitioned JSONL file; for example:
+Invalid responses are written to `quarantine.jsonl`. Run metrics are written to
+`run_summary.json`. External post-processing is optional. Add a command list
+containing `{file}` to `.config` to run it once for the generated CSV:
 
 ```json
 "external_command": ["validator", "--input", "{file}"],

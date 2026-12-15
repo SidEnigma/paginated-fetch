@@ -24,68 +24,45 @@ class RetryableResponseError(Exception):
         RetryableResponseError,
     ),
 )
-async def _fetch_page(
+async def _fetch_current(
     session: aiohttp.ClientSession,
     semaphore: asyncio.Semaphore,
     url: str,
     params: dict[str, Any],
-    page: int,
 ) -> dict[str, Any]:
     async with semaphore:
-        async with session.get(url, params={**params, "page": page}) as response:
+        async with session.get(url, params=params) as response:
             if response.status in RETRYABLE_STATUSES:
                 raise RetryableResponseError(
-                    f"Retryable HTTP status {response.status} for page {page}"
+                    f"Retryable HTTP status {response.status}"
                 )
             response.raise_for_status()
-            return await response.json()
+            body = await response.json()
+
+    if not isinstance(body, dict):
+        raise RuntimeError("API response must be a JSON object")
+    if body.get("success") is False:
+        error = body.get("error")
+        if isinstance(error, dict):
+            detail = error.get("info") or error.get("code") or "Provider request failed"
+        else:
+            detail = str(error) if error else "Provider request failed"
+        raise RuntimeError(f"Weatherstack API error: {detail}")
+    return body
 
 
-async def fetch_all_pages(
-    settings: AppSettings,
-) -> tuple[list[Any], int]:
+async def fetch_current(settings: AppSettings) -> tuple[dict[str, Any], int]:
     base_url = str(settings.api_url).rstrip("/")
     url = f"{base_url}/{settings.endpoint.lstrip('/')}"
     params: dict[str, Any] = {
         "access_key": settings.api_key.get_secret_value(),
-        "start_date": settings.start_date.isoformat(),
-        "end_date": settings.end_date.isoformat(),
-        "per_page": 100,
+        **settings.request_params,
     }
     semaphore = asyncio.Semaphore(settings.max_concurrency)
     timeout = aiohttp.ClientTimeout(total=settings.request_timeout_seconds)
     connector = aiohttp.TCPConnector(limit=settings.max_concurrency)
 
     async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
-        first_page, retries = await _fetch_page(session, semaphore, url, params, page=1)
-        try:
-            total_pages = first_page["total_pages"]
-            records = first_page["items"]
-        except (KeyError, TypeError) as exc:
-            raise RuntimeError(
-                "API response must contain 'total_pages' and 'items'"
-            ) from exc
+        response, retries = await _fetch_current(session, semaphore, url, params)
 
-        if not isinstance(total_pages, int) or total_pages < 1:
-            raise RuntimeError("API response 'total_pages' must be a positive integer")
-        if not isinstance(records, list):
-            raise RuntimeError("API response 'items' must be a list")
-
-        tasks = [
-            _fetch_page(session, semaphore, url, params, page)
-            for page in range(2, total_pages + 1)
-        ]
-        later_pages = await asyncio.gather(*tasks)
-
-    all_records = list(records)
-    for body, page_retries in later_pages:
-        try:
-            page_items = body["items"]
-        except (KeyError, TypeError) as exc:
-            raise RuntimeError("API page response must contain 'items'") from exc
-        if not isinstance(page_items, list):
-            raise RuntimeError("API response 'items' must be a list")
-        all_records.extend(page_items)
-        retries += page_retries
-
-    return all_records, retries
+    return response, retries

@@ -4,6 +4,24 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator
 
 
+class WeatherObservation(BaseModel):
+    date: str
+    country: str
+    region: str
+    observation_time: str
+    temperature: int | float
+    weather_code: int
+    sunrise: str
+    sunset: str
+    co: str
+    pm2_5: str
+    wind_speed: int | float
+    pressure: int | float
+    precip: int | float
+    humidity: int | float
+    cloudcover: int | float
+
+
 class ApiRecord(BaseModel):
     id: int
     name: str
