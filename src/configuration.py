@@ -3,6 +3,7 @@ import os
 from datetime import date
 from typing import Annotated, Any
 
+from dotenv import load_dotenv
 from pydantic import AnyHttpUrl, BaseModel, Field, SecretStr, model_validator
 
 CONFIG_PATH = os.path.join(
@@ -18,6 +19,7 @@ class AppSettings(BaseModel):
     end_date: date
     output_directory: str
     api_key: SecretStr
+    request_params: dict[str, Any] = Field(default_factory=dict)
     max_concurrency: Annotated[int, Field(gt=0)] = 5
     request_timeout_seconds: Annotated[float, Field(gt=0)] = 20.0
     external_command: list[str] | None = None
@@ -47,6 +49,7 @@ def load_settings(config_path: str = CONFIG_PATH) -> AppSettings:
     if not isinstance(config_data, dict):
         raise RuntimeError("Config file must contain a JSON object")
 
+    load_dotenv()
     api_key = os.getenv("API_KEY")
     if not api_key:
         raise RuntimeError("API_KEY environment variable is not set")

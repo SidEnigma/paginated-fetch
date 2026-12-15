@@ -2,7 +2,7 @@ from .client import fetch_all_pages
 from .configuration import AppSettings
 from .models import RunSummary
 from .storage import write_outputs, write_summary
-from .subprocess import run_commands_for_files
+from .cmd_run import run_commands_for_files
 from .utilities import elapsed_timer
 from .validation import validate_records
 
