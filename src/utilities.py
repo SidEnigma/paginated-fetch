@@ -28,13 +28,17 @@ def async_retry(
             for attempt in range(retries + 1):
                 try:
                     return await function(*args, **kwargs), attempt
-                except retry_on:
+                except retry_on as exc:
                     if attempt == retries:
                         raise
-                    delay = random.uniform(
-                        0,
-                        min(max_delay_seconds, 2**attempt),
-                    )
+                    retry_after = getattr(exc, "retry_after", None)
+                    if isinstance(retry_after, (int, float)):
+                        delay = min(max_delay_seconds, max(0.0, float(retry_after)))
+                    else:
+                        delay = random.uniform(
+                            0,
+                            min(max_delay_seconds, 2**attempt),
+                        )
                     await asyncio.sleep(delay)
             raise RuntimeError("Retry loop exited unexpectedly")
 

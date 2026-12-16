@@ -14,10 +14,15 @@ python -m src
 {
   "api_url": "https://api.apilayer.net/weatherstack/",
   "endpoint": "current",
-  "request_params": {"query": "London"},
+  "cities": ["Dublin", "Paris", "Tokyo"],
+  "max_concurrency": 1,
   "output_directory": "output"
 }
 ```
+
+The pipeline sends one `query` request for each configured city. Successful
+responses are appended to `weather_observations.csv`; provider or HTTP failures
+are written to `quarantine.jsonl`.
 
 Each run fetches one Weatherstack current snapshot and appends one row to
 `weather_observations.csv` in `output_directory`. The CSV contains `date`,

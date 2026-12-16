@@ -17,16 +17,22 @@ class AppSettings(BaseModel):
     endpoint: str
     start_date: date
     end_date: date
+    cities: list[str] = Field(default_factory=list)
     output_directory: str
     api_key: SecretStr
     request_params: dict[str, Any] = Field(default_factory=dict)
     max_concurrency: Annotated[int, Field(gt=0)] = 5
     request_timeout_seconds: Annotated[float, Field(gt=0)] = 20.0
+    request_rate_limit_seconds: Annotated[float, Field(gt=0)] = 1.0
     external_command: list[str] | None = None
     external_command_timeout_seconds: Annotated[float, Field(gt=0)] = 30.0
 
     @model_validator(mode="after")
     def validate_settings(self) -> "AppSettings":
+        if not self.cities:
+            raise ValueError("cities cannot be empty")
+        if any(not city.strip() for city in self.cities):
+            raise ValueError("cities cannot contain empty names")
         if self.start_date > self.end_date:
             raise ValueError("start_date must be on or before end_date")
         if self.external_command is not None:
