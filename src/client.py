@@ -8,7 +8,7 @@ from .configuration import AppSettings
 from .utilities import async_retry
 
 RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
-RETRY_COUNT = 3
+RETRY_COUNT = 1
 MAX_RETRY_DELAY_SECONDS = 60.0
 
 
